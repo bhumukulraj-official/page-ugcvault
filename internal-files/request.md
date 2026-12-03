@@ -23,8 +23,8 @@ Brands buy UGC videos from creators with escrow payment.
 - **F4:** Release approved files after verified purchase with manual dispute handling.
 
 ## Budget the request would carry
-- Proposed: ₹30,000
-- Same amount in paise for `POST /requests`: 3000000
+- Proposed: ₹35,000
+- Same amount in paise for `POST /requests`: 3500000
 - Currency: INR
 - Flexible: no, until a client negotiates
 - Deadline: not set

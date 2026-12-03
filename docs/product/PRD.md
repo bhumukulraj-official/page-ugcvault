@@ -1,6 +1,6 @@
 # Product requirements — UGC Vault
 
-Status: approved for build. Budget envelope: ₹30,000.
+Status: approved for build. Budget envelope: ₹35,000.
 
 ## Business problem
 Brands hunt UGC creators in DMs. The original business claims are supplied assumptions, not independently validated market statistics.
