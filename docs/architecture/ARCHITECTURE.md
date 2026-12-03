@@ -1,40 +1,52 @@
 # Architecture — UGC Vault
 
-Status: approved minimal design. No source code, migrations or runtime behavior is claimed to exist.
+Status: proposed minimal design for the ₹35,000 bounded pilot. No source code, migrations or runtime behavior is claimed to exist. Explicit decisions are in `ADR.md`.
 
 ## Deployment shape and modules
-**Next.js full-stack application with server-side domain modules.** Prefer one deployable business backend to keep the ₹35,000 envelope realistic. The list originally suggests: `Next.js, Node.js, Razorpay, S3`. Select maintained supported versions during implementation; do not freeze Next.js 14 or particular AI model names merely because the idea list mentions them.
 
-Modules: identity/configuration → brief, submission, purchase → provider adapters → audit/error handling. UI requests pass through server-side validation and domain permissions before database writes or provider calls. For a worker-only tool, configuration uses an operator-only file/environment, not unnecessary registration screens.
+**One Next.js full-stack application with one provider-hosted payment integration and private file storage.** Modules: agency identity/roles → creator submission/preview/license → agency review/catalog → brand selection/provider checkout → verified purchase → private expiring delivery → manual dispute/refund → audit/error handling. Every mutation passes server-side validation and agency/role authorization. No escrow, automated payout or copyright-verification service exists.
 
-Data flow: authorized input → validation/limits → persist minimal record → apply domain logic → human review where required → authorized external action/export → persisted outcome. Slow external operations use a bounded job table/worker where necessary. Start with cron or Postgres-backed job records; add Redis/BullMQ only if workflow concurrency/retry demands justify the extra service (the workflow-builder idea may warrant it after measurement).
+Data flow: creator preview/source/license → agency review/list → brand provider checkout → verified callback/reference → agency-approved private grant → delivery/dispute. Payment callbacks and delivery are idempotent/retryable; catalog/review actions are synchronous. A provider failure leaves visible unverified state and never unpaid file access.
 
-## Conceptual data model
-- `Brief(agencyId,usageTerms)`
-- `Submission(creatorId,previewKey,status)`
-- `Purchase(submissionId,license,status)`
-- Add stable IDs, created/updated timestamps and owner/business scope to persisted entities; keep personal fields only when required.
-- Job/Event when asynchronous: id, sourceEventId (unique per provider), entityId, state, attempts, nextAttemptAt and sanitized lastError. Replaying the same event must not duplicate an external effect.
-- AuditEntry: actor, action, resource, timestamp, outcome; redact tokens and sensitive bodies.
+## Conceptual data model and access
 
-Storage proposal: **PostgreSQL for business records and job/event state**. Objects are private by default and referenced by key; downloads require authorized expiring links. DB foreign keys and indexes are to be implemented after entity/volume approval, not presumed present. Enforce relationship ownership and unique provider IDs. Store financial values as integer paise with currency; choose exact decimal arithmetic for rates/quantities, and define rounding before invoice/royalty/calorie-independent calculations.
+- `Creator(id,businessId,name,status,approvedBy)` — Agency read/write/approve; Creator read own; Brand read approved public profile only.
+- `Submission(id,creatorId,title,description,previewKey,sourceKey,status,reviewReason,createdAt)` — Agency read/review; Creator read/create own; Brand read approved preview only; Public read listed preview only.
+- `LicenseTerm(id,submissionId,version,usageText,priceMinor,currency,approvedBy)` — Agency read/write/approve; Creator read/create own; Brand read listed terms.
+- `CatalogItem(id,businessId,submissionId,licenseTermId,status,listedAt)` — Agency read/write/list; Creator read own; Brand/Public read listed only.
+- `Purchase(id,catalogItemId,brandId,providerReference,amountMinor,currency,status,verifiedAt)` — Agency read/verify; Brand read/create own; Worker create/update from verified callback. Unique provider reference.
+- `Delivery(id,purchaseId,grantTokenHash,expiresAt,status,issuedBy,revokedAt)` — Agency read/issue/revoke; Brand access own with valid grant; Worker create after approval.
+- `Dispute(id,purchaseId,status,reason,resolution,resolvedBy,createdAt)` — Agency read/write; Brand read own; Creator read own if permitted; Worker read.
+- `ProviderEvent(id,businessId,providerEventId,payloadHash,processedAt)` — Worker create; unique provider event/reference.
+- `AuditEntry(actor,action,resource,timestamp,outcome)` — Agency read; service append. Redact tokens and buyer/creator fields.
+
+All entities carry stable IDs, business scope and created/updated timestamps. Money is integer minor units with currency. Foreign keys prevent cross-agency/creator/brand/purchase relationships. Source files and grant tokens are private. Exact constraints/indexes/retention are implemented after UV-01 to UV-05 close.
 
 ## State flow and invariants
+
 `submitted → reviewed → listed → purchased → delivered_or_disputed`
 
-Reject actions that do not apply to the current state; use a version/transaction guard on competing mutations. A failed provider action preserves retryable state and visible failure evidence. Finished/approved financial or contractual outputs are versioned rather than silently overwritten. No public publication or irreversible write is triggered merely by displaying a preview.
+- Agency review: `submitted → reviewed`; approval lists as `reviewed → listed`; rejection returns to the creator with reason and no public visibility.
+- Brand checkout/verified purchase: `listed → purchased`; unverified/mismatched payment does not release files.
+- Verified purchase and approved release: `purchased → delivered_or_disputed` with delivered status; a dispute moves to `delivered_or_disputed` with dispute status and manual resolution.
+- Refund/chargeback/revocation follows the approved rule and removes or preserves access with an audit reason.
+- Duplicate provider callbacks and delivery retries cannot create duplicate purchases or grants.
+
+Reject actions that do not apply to the current state and use version/transaction guards on purchase/delivery/dispute mutations. A failed provider action preserves retryable state and visible evidence. No preview or catalog view releases a file.
 
 ## Security and privacy model
-- Default single-business scope. Every resource query checks ownership/membership; role checking alone is insufficient. Explicitly public pages expose only publishable fields.
-- Operator authentication: use one maintained auth mechanism with secure sessions/CSRF protection as applicable. If worker-only, restrict OS/service account and configuration access instead. No phone OTP requirement without a real user need.
-- Store secrets on the server/environment; encrypt long-lived provider tokens and rotate on handover. HTTPS; never ship a service key to browser JavaScript.
-- Validate file type/size and identifiers; sanitize rendered rich text; parameterize DB access; rate-limit public entry points; avoid private-network URL fetching and revalidate redirects/DNS for any URL ingestion.
-- Validate provider webhook signature over the required raw payload; reject stale/replayed events when supported; persist before acknowledging when reliable processing requires it.
-- Use test data before production. Agree retention/deletion, access logs, backup retention and third-party processing consent with the client. Do not put original client screenshots/data in public portfolios.
+
+- Single-agency scope. Every creator, submission, catalog, purchase, delivery and dispute query checks agency and role scope; public routes expose only explicitly public listed previews.
+- Use one maintained auth mechanism with secure sessions. Creators access own submissions; brands access own purchases; agency approves/releases/disputes; worker cannot approve content or resolve disputes.
+- Verify payment callback signatures over the required payload and persist before acknowledging. Validate file type/size, license/price, provider references and dispute fields; parameterize database access.
+- Store source files privately and issue short-lived signed/authorized grants scoped to purchase/file; store token hashes only. Record audit entries for review, payment, delivery, dispute and denied attempts.
+- Use synthetic content and provider test mode until production approval. Agree license, retention/backup and refund/dispute handling before real sales.
 
 ## Product-specific safety / design decisions
-- Do not describe standard payment capture as escrow.
-- Escrow or split settlements need licensed provider capability and legal approval.
-- Define content licenses.
 
-These are proposed guardrails, not signed ADRs. Full OpenAPI, database DDL, exhaustive state diagrams and vendor-specific code contracts are intentionally deferred until approved scope/provider access.
+- Standard payment capture is not described as escrow; no custodial escrow or automated creator payout is provided.
+- Only verified, non-refunded purchases receive private file access; unverified/other-brand access is denied.
+- Content license/usage terms are explicit and versioned; copyright verification is not claimed.
+- Disputes/refunds are manual, audited and follow the approved access rule.
+
+These decisions are recorded with Status, Context, Decision and Consequences in `ADR.md`.

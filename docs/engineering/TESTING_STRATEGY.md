@@ -1,33 +1,36 @@
 # Testing and acceptance — UGC Vault
 
-Proposed plan; **no tests have been executed and no acceptance passed**.
+Status: **cases defined; execution not yet recorded**. Use approved synthetic creators, brands, content and a payment-provider test account. Every case needs fixture, environment, provider mode, result, timestamp, reviewer and sanitized evidence.
 
-## Feature traceability
-| Test / requirement | Scenario | Expected evidence |
-|---|---|---|
-| AT-01 / F1 | Create a single-agency creator content catalog | Approved fixture exercises the workflow; operator verifies persisted result or exported artifact, correct permission and a clear error for invalid input. |
-| AT-02 / F2 | Let approved creators submit previews | Approved fixture exercises the workflow; operator verifies persisted result or exported artifact, correct permission and a clear error for invalid input. |
-| AT-03 / F3 | Allow brand selection and provider-hosted payment | Approved fixture exercises the workflow; operator verifies persisted result or exported artifact, correct permission and a clear error for invalid input. |
-| AT-04 / F4 | Release approved files after verified purchase with manual dispute handling | Approved fixture exercises the workflow; operator verifies persisted result or exported artifact, correct permission and a clear error for invalid input. |
+## Feature acceptance cases
 
-## Domain-specific review
-- Verify the exact sequence `submitted → reviewed → listed → purchased → delivered_or_disputed` on approved fixtures, including a rejected/failed branch; record actual transition guards in implementation tests.
-- Validate the entity relationships in ARCHITECTURE.md: deleting or editing one brief cannot corrupt related submission records; archived records follow the agreed retention policy.
-- Review each product-specific constraint below with a named business owner, not only a developer:
-- Do not describe standard payment capture as escrow.
-- Escrow or split settlements need licensed provider capability and legal approval.
-- Define content licenses.
+| ID | Feature | Pass case | Fail case |
+|---|---|---|---|
+| UV-F1-P / UV-F1-F | Agency catalog | **Pass:** the agency creates a catalog and only approved/listed content appears to permitted brand/public viewers. | **Fail:** invalid config, unapproved/rejected content or cross-agency item is not listed; creator/brand/anonymous cannot manage catalog; cross-agency access is denied. |
+| UV-F2-P / UV-F2-F | Creator submission | **Pass:** an approved creator uploads valid preview/source/license terms and the agency reviews/lists or rejects with reason. | **Fail:** invalid/oversize file or missing license leaves the submission unlisted; creator cannot approve/list or access another creator's source; brand/anonymous cannot access source. |
+| UV-F3-P / UV-F3-F | Brand checkout/verification | **Pass:** the brand selects listed content, pays through provider-hosted checkout and a verified callback/reference records the purchase. | **Fail:** provider unavailable, invalid signature, amount/currency mismatch or duplicate reference leaves the purchase unverified and releases no file; brand cannot mark paid; no card data touches the app. |
+| UV-F4-P / UV-F4-F | File release/dispute | **Pass:** a verified, non-refunded purchase receives private expiring access to the approved file and delivery is audited; a manual dispute/refund updates access under the rule. | **Fail:** unverified/refunded/other-brand purchase receives no access; expired/revoked token is denied; failed grant is retryable; worker cannot resolve disputes; creator cannot release paid content. |
 
-## Automated checks before release
-- Unit: validation boundaries, state guards, deterministic totals/rules and timezone-sensitive dates. Financial units must survive save/read/export without a 100x error.
-- Integration: DB constraints, provider sandbox request/response mapping, denied OAuth scope, timeout/rate limit and expired credentials. No mock-only “production ready” claim.
-- Retry/concurrency: resend one input/event twice, crash after persistence and retry, then prove no duplicate irreversible action. Test concurrent requests to a scarce slot/stock/ticket when applicable.
-- Access control: anonymous user denied on private routes; user A cannot read/update user B objects; operator access cannot disclose secrets. Worker-only configuration permissions tested instead of irrelevant signup tests.
-- Abuse: oversize/malformed upload, injected HTML/script, prompt injection for AI paths, invalid webhook signature and unsafe URLs where those surfaces exist.
-- End-to-end: approved fixture through F1–F4 to final visible artifact/history; UI loading/empty/error/retry states and keyboard/mobile checks where UI exists.
+## State, payment and access checks
 
-## Operational acceptance
-Deploy staging, run smoke test, restore backup into isolated storage/database and verify one representative record/artifact. Validate error notifications without posting private data. Record tested provider sandbox versus production clearly, with consent for any production test transaction.
+- Verify every transition in `PILOT_SPEC.md` §"State and action rules", including rejection, unverified payment, delivery, dispute and refund/revocation.
+- Replay the same provider callback and delivery retry; confirm one purchase and one logical grant with no duplicate file access records.
+- Test license/price mismatch, private source URL guessing, token expiry/scope and refund/chargeback revocation.
+- Verify no screen, export or document calls standard capture “escrow” and no automated creator payout occurs.
+
+## Security and operational checks
+
+- Creator cannot access another creator's source; brand cannot access another brand's purchase; public cannot access source/unlisted content; worker cannot approve/resolve disputes.
+- Source files are private, type/size checked and served only through authorized expiring grants; logs/exports exclude provider secrets and unapproved personal fields.
+- Staging smoke, backup restore and one representative submission/catalog/purchase/delivery/dispute verification are recorded before M3. Provider test versus live evidence is labelled.
 
 ## Release gate / evidence register
-No unresolved critical/high security or data-loss defects; business owner approves F1–F4 and exclusions. Record test ID, fixture, environment, result, timestamp, sanitized screenshot/log and reviewer in the actual handover. All current results are **NOT RUN**. Numeric load/accuracy targets require agreed representative samples; no benchmark is invented here.
+
+No unresolved critical/high security, unpaid-file-access or data-loss defect is accepted. The agency owner approves F1–F4, license/payment/dispute policy and exclusions. All current results are **NOT RUN**.
+
+| Evidence item | Required record |
+|---|---|
+| Test execution | Test ID, fixture ID, environment, provider mode, result, timestamp and reviewer |
+| Catalog/license evidence | Submission/review status, license version and visibility result |
+| Payment/delivery evidence | Provider reference, verification, grant scope/expiry and dispute/refund outcome |
+| Handover | Accepted limitations, retention owner and client signatory |

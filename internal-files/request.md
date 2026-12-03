@@ -16,6 +16,8 @@ Brands hunt UGC creators in DMs. The original business claims are supplied assum
 ## Build concept
 Brands buy UGC videos from creators with escrow payment.
 
+**Delivery review (proposed, not client-approved):** the ₹35,000 pilot uses ordinary provider-hosted checkout with verified purchase, private file release and manual dispute handling. Custodial escrow/split settlements are not included; they require written client re-scope and a later priced, licensed-provider/legal-reviewed phase. Standard payment capture must never be called escrow.
+
 ## Requirements
 - **F1:** Create a single-agency creator content catalog.
 - **F2:** Let approved creators submit previews.

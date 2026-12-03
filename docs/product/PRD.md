@@ -1,6 +1,6 @@
 # Product requirements — UGC Vault
 
-Status: approved for build. Budget envelope: ₹35,000.
+Status: proposed for client confirmation. Budget envelope: ₹35,000. BRD, per-feature behavior and open decisions: `PILOT_SPEC.md`.
 
 ## Business problem
 Brands hunt UGC creators in DMs. The original business claims are supplied assumptions, not independently validated market statistics.
@@ -27,12 +27,13 @@ Domain lifecycle proposal: `submitted → reviewed → listed → purchased → 
 - For asynchronous actions, show queued/failed/retry state rather than an incorrect success message. No silent data loss or duplicate external action on a retried input.
 
 ## Dependencies and launch constraints
-- Do not describe standard payment capture as escrow.
-- Escrow or split settlements need licensed provider capability and legal approval.
-- Define content licenses.
+- Do not describe standard payment capture as escrow. The request's “escrow payment” wording is explicitly re-scoped to ordinary provider-hosted checkout, subject to client sign-off.
+- Escrow or split settlements need licensed provider capability and legal approval and are a later priced phase.
+- Define content licenses/usage terms. Copyright verification and automated creator payouts are not claimed.
+- The client supplies agency/creator/brand roles, license terms, preview/file access, payment provider/webhook, purchase verification/release and dispute/refund process (`PILOT_SPEC.md` §3).
 
 ## Non-functional baseline
-Use HTTPS, server-side secrets, least-privileged operator access, input limits and audit trails for important writes. UI must expose empty/loading/error states, keyboard-accessible controls and mobile-readable primary screens where a web UI is included. Baseline workload is one business and the explicit limits above, not an unlimited multi-tenant SaaS. Availability, response-time and recovery SLAs are not sold at this price.
+Use HTTPS, server-side secrets, least-privileged role access, private source files, expiring purchase-scoped grants, input limits and audit trails for important writes. UI must expose empty/loading/error states, keyboard-accessible controls and mobile-readable primary screens. Baseline workload is one business and the explicit limits above, not an unlimited multi-tenant SaaS. Availability, response-time and recovery SLAs are not sold at this price.
 
 ## Decisions required before build
-Confirm actual client, user roles, permission matrix, sample inputs, provider eligibility, allowed data processing region, consent/retention policy, expected volume and acceptance signatory. Confirm whether original claims deferred by SCOPE.md need a separately priced phase.
+See `PILOT_SPEC.md` §3. UV-01 through UV-05 and UV-08 are unresolved build/acceptance blockers; UV-09 is a commercial gate. UV-06 records the no-escrow/no-payout boundary and UV-07 records the proposed client re-scope at ₹35,000.
